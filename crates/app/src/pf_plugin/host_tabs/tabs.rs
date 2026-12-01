@@ -16,6 +16,15 @@ impl Chat {
         if self.plugins.plugins.get(ix).is_none_or(|e| e.disabled) {
             return;
         }
+        // 契约 v7：dock="bottom" 的插件不占左 dock，改路由底部停靠条
+        if self.plugins.plugins[ix]
+            .manifest
+            .bottom_panel()
+            .is_some()
+        {
+            self.toggle_bottom_dock(ix, cx);
+            return;
+        }
         self.layout.dock_panel = crate::DockPanel::Plugin(ix);
         crate::services::pf_state::publish_dock(self.layout.dock_panel);
         // 广播「面板打开首拍」语义：清快照 → 下一拍必发当前状态

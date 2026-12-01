@@ -72,6 +72,17 @@ interface host {
     // （动作队列，与 new-draft 同款）：同步无返回值；id 未声明 → 宿主忽略。
     // import 对旧包无害（不 import 即不引用）。
     open-popup: func(id: string);
+
+    // 契约 v7 终端面板（90-11）：插件名下终端。意图调用（动作队列，与
+    // new-draft 同款）：同步无返回值，宿主建 PTY 后经 on-event kind="terminal"
+    // 回推 path JSON——{"op":"opened","name":…} | {"op":"failed","name":…,
+    // "reason":…} | {"op":"exit","name":…,"code":…}（子进程退出/裸退时；
+    // 插件主动 terminal-close 不回推）。name = 插件本地键（同插件内唯一，
+    // 上限 TERM_CAP 卡口归宿主）；cwd = 工作目录（不存在 → failed）。
+    terminal-open: func(name: string, cwd: string);
+    // 关闭名下终端：静默关（无回推；子进程退出回推只发生在非主动关闭时）。
+    // name 不存在 → 宿主忽略。
+    terminal-close: func(name: string);
 }
 
 world plugin {

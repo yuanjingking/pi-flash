@@ -101,6 +101,13 @@ impl pf::plugin::host::Host for HostState {
         // PluginAction::OpenPopup 时进行（与 JS JsAction::OpenPopup 同落点）。
         let _ = self.tx.send(PluginAction::OpenPopup(id));
     }
+    fn terminal_open(&mut self, name: String, cwd: String) {
+        // 契约 v7 终端面板：只入队，建 PTY 在调用方消费 TerminalOpen 时进行。
+        let _ = self.tx.send(PluginAction::TerminalOpen { name, cwd });
+    }
+    fn terminal_close(&mut self, name: String) {
+        let _ = self.tx.send(PluginAction::TerminalClose { name });
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -117,6 +124,11 @@ pub enum PluginAction {
     /// 契约 v3 act.openPopup：开插件声明的 popups 条目（与 JS
     /// JsAction::OpenPopup 同落点；非模态，窗体归宿主）。
     OpenPopup(String),
+    /// 契约 v7 终端面板：宿主建插件名下终端（结果经 on-event kind="terminal"
+    /// 回推 opened/failed）。
+    TerminalOpen { name: String, cwd: String },
+    /// 契约 v7 终端面板：静默关插件名下终端（无回推）。
+    TerminalClose { name: String },
 }
 
 // ---------------------------------------------------------------------------

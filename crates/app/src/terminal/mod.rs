@@ -158,6 +158,9 @@ pub struct TerminalTab {
     /// IME composition string shown as an overlay at the caret (written by
     /// TermInput during WM_IME_COMPOSITION, cleared on commit/unmark)
     pub preedit: Option<String>,
+    /// 契约 v7 终端面板：插件名下终端（pkg id, 插件本地终端名）。None =
+    /// 宿主内容区终端（PanelTab::Term 常规路径）。
+    pub owner: Option<(String, String)>,
 }
 
 #[derive(Clone, Copy, PartialEq, PartialOrd, Debug)]
@@ -306,6 +309,7 @@ pub fn spawn_terminal(
         selection: None,
         sel_anchor: None,
         preedit: None,
+        owner: None,
     })
 }
 

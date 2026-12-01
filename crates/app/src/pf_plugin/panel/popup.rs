@@ -106,6 +106,7 @@ fn popup_render_ctx<'a>(chat: &'a Chat, ix: usize) -> RenderCtx<'a> {
         ratios: vec![1.0],
         scrolls: vec![],
         split_hover: *entry.split_hover.borrow(),
+        terminals: &chat.ws.terminals,
         split_drag: entry.split_drag.borrow().as_ref().map(|d| d.index),
     }
 }

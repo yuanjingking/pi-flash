@@ -231,27 +231,9 @@ impl Chat {
         let removed = self.ws.panel_tabs.remove(ix);
         if let PanelTab::Term(id) = &removed {
             if let Some(tix) = self.ws.terminals.iter().position(|t| t.id == *id) {
-                let _ = self.ws.terminals[tix]
-                    .pty
-                    .send(alacritty_terminal::event_loop::Msg::Shutdown);
-                self.ws.terminals.remove(tix);
-                // 该终端的右键菜单若开着，随 tab 一起收（挂载处也校验，双保险）
-                if self.dlg.term_menu.is_some_and(|(tid, _, _)| tid == *id) {
-                    self.dlg.term_menu = None;
-                }
-                // 终端可开多个（同项目不限量）：下标随移除平移/夹紧，
-                // 否则 active_terminal 会指错终端或越界
-                self.ws.active_terminal = match self.ws.active_terminal {
-                    Some(a) if a == tix => {
-                        if self.ws.terminals.is_empty() {
-                            None
-                        } else {
-                            Some(tix.min(self.ws.terminals.len() - 1))
-                        }
-                    }
-                    Some(a) if a > tix => Some(a - 1),
-                    other => other,
-                };
+                // PTY Shutdown + 撤条 + 菜单回收 + active_terminal 平移
+                //（与插件名下终端同源：term_shutdown_remove）
+                self.term_shutdown_remove(tix, cx);
             }
         }
         self.ws.active_panel_tab = match self.ws.active_panel_tab {

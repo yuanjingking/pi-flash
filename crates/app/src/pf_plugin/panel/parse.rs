@@ -250,11 +250,28 @@ pub(crate) fn resolve(node: &Value) -> Option<ResolvedNode> {
             tone: tone(node),
         }),
         "switch" => Some(resolve_switch(node)),
+        "terminal" => Some(resolve_terminal(node)),
         other => {
             eprintln!("[pf-plugin] 未知组件已占位: {other}");
             Some(ResolvedNode::Unknown(other.to_string()))
         }
     }
+}
+
+/// terminal 节点解析（契约 v7）：name 必填非空（渲染时按
+/// owner=(插件, name) 查宿主终端池；名下无此终端 = 空态占位）。
+fn resolve_terminal(node: &Value) -> ResolvedNode {
+    let name = node
+        .get("name")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    if name.is_empty() {
+        eprintln!("[pf-plugin] terminal 节点非法（name 缺失/空），已占位");
+        return ResolvedNode::Unknown("terminal".to_string());
+    }
+    ResolvedNode::Terminal { name }
 }
 
 /// switch 节点解析（契约 v3）：value 必须布尔、command 必填 kebab。

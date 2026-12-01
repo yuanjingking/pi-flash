@@ -459,6 +459,13 @@ pub(crate) struct LayoutUi {
     pub(crate) files_min: bool,
     /// 子面板分隔线拖拽进行中（app-body 层跟踪 mouse move/up）
     pub(crate) split_drag: bool,
+    /// 契约 v7 底部停靠条（右下终端形态）：开合 + 高度 + 激活插件
+    ///（manifest.id，None = 未选）+ 拖拽进行中（(start_y, start_h)，
+    /// app-body 层跟踪 mouse move/up，同 split_drag）
+    pub(crate) pf_bottom_open: bool,
+    pub(crate) pf_bottom_h: f32,
+    pub(crate) pf_bottom_active: Option<String>,
+    pub(crate) pf_bottom_drag: Option<(f32, f32)>,
     /// dock 容器 bounds（canvas 每帧捕获，分隔线拖拽换算占比用；PillBtns
     /// 同款 Rc<RefCell> 绕 paint 期实体借用限制）
     pub(crate) dock_bounds: std::rc::Rc<std::cell::RefCell<Option<gpui::Bounds<gpui::Pixels>>>>,

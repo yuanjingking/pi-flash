@@ -110,6 +110,12 @@ pub(crate) enum ResolvedNode {
         command: String,
         disabled: bool,
     },
+    /// 内嵌终端（契约 v7）：插件用 terminal-open 开出名下终端后，用本
+    /// 节点指名渲染。owner = (插件 manifest.id, 节点 name)。终端本体、
+    /// 键盘、右键菜单全归宿主内置终端；插件只持有所有权与生命周期。
+    Terminal {
+        name: String,
+    },
     /// 未知组件：占位 + 日志（01 §1）
     Unknown(String),
 }

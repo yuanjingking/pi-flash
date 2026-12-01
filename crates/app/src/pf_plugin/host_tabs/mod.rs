@@ -102,6 +102,7 @@ impl Chat {
         // 001-S4：读走 hub.state() 快照
         let docked = crate::services::pf_state::dock_is(&format!("plugin:{ix}"));
         // 认领槽随停用一井撤：过滤清单同步摘除（会话文件保留，靠前缀仍藏得住）
+        let evict_id = self.plugins.plugins.get(ix).map(|e| e.manifest.id.clone());
         if let Some(entry) = self.plugins.plugins.get(ix) {
             let id = entry.manifest.id.clone();
             self.plugins.claims.retain(|c| c.plugin_id != id);
@@ -112,6 +113,11 @@ impl Chat {
             // 005 §③：运行许可收线（宿主协议文件，ext 泵见 off 自我隔离——
             // 停渠道 + 发下线通知 + 待机，不再用 unload_ts 时间戳炸弹）
             crate::pf_plugin::pf_runtime_write(&entry.manifest, false, "disable");
+        }
+        // 契约 v7：名下终端全关（撤 PTY；无回推——运行时已撤，插件收不到）；
+        // 放在 if-let 外（借用期：entry 不可变借到块尾，close_all 需可变借）
+        if let Some(id) = &evict_id {
+            self.plugin_terminals_close_all(id);
         }
         if let Some(entry) = self.plugins.plugins.get_mut(ix) {
             // 90-9 §6：停用 = 唯一销毁入口，unload() 先于丢运行时（卸载/更新
@@ -130,6 +136,14 @@ impl Chat {
         if docked {
             self.layout.dock_panel = crate::DockPanel::Default;
             crate::services::pf_state::publish_dock(self.layout.dock_panel);
+        }
+        // 契约 v7：底部停靠条正显示它 → 收起（active 置 None 回第一页）
+        let id = self.plugins.plugins.get(ix).map(|e| e.manifest.id.clone());
+        if let Some(id) = id
+            && self.layout.pf_bottom_active.as_deref() == Some(&id)
+        {
+            self.layout.pf_bottom_active = None;
+            self.layout.pf_bottom_open = false;
         }
     }
 

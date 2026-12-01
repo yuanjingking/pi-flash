@@ -235,6 +235,9 @@ fn render_node_inner(
             command,
         } => super::render_arms::render_canvas(width, height, paints, command, ix, weak, t),
         ResolvedNode::Spinner { size, tone } => crate::ui::spinner(*size, tone_color(tone, t)),
+        ResolvedNode::Terminal { name } => {
+            super::render_arms::render_terminal(name, ctx.plugin_id, ix, weak, t, ctx.terminals)
+        }
         ResolvedNode::Switch {
             value,
             label,

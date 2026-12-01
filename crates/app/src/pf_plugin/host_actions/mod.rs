@@ -266,6 +266,12 @@ impl Chat {
                 }
                 // 契约 v3 act.openPopup：与 JS JsAction::OpenPopup 同落点
                 PluginAction::OpenPopup(id) => self.plugin_popup_open(ix, Some(&id), window, cx),
+                // 契约 v7 终端面板：建/关插件名下终端（结果经 on-event
+                // kind="terminal" 回推）
+                PluginAction::TerminalOpen { name, cwd } => {
+                    self.plugin_terminal_open(ix, &name, &cwd, window, cx);
+                }
+                PluginAction::TerminalClose { name } => self.plugin_terminal_close(ix, &name, cx),
             }
         }
         // 动作可能改了插件数据（如 toggle pin）：同步快照给后续 render

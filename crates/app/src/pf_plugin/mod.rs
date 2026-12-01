@@ -10,6 +10,7 @@
 //! 建；插件异常 → toast + 会话级禁用，不影响宿主。
 
 mod broadcast;
+mod bottom_dock;
 pub(crate) mod lifecycle;
 pub(crate) mod panel;
 pub(crate) mod svc;
@@ -25,6 +26,7 @@ use wasm_hooks::{host_proof_material, install_prepare, verify_wasm_plugins};
 
 pub(crate) mod entry;
 pub(crate) mod host_actions;
+mod host_terminal;
 pub(crate) mod host_tabs;
 pub(crate) mod manifest;
 

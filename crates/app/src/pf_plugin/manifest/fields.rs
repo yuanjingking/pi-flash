@@ -229,9 +229,10 @@ pub(super) fn apply_field(
             m.panels.last_mut().unwrap().dock = match val.as_str("dock", n)?.as_str() {
                 "panel" => PluginDock::Panel,
                 "tab" => PluginDock::Tab,
+                "bottom" => PluginDock::Bottom,
                 other => {
                     return Err(format!(
-                        "pf-plugin.toml 行 {}：dock 只认 \"panel\" | \"tab\"，得到 {other}",
+                        "pf-plugin.toml 行 {}：dock 只认 \"panel\" | \"tab\" | \"bottom\"，得到 {other}",
                         n + 1
                     ));
                 }

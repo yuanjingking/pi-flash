@@ -188,6 +188,10 @@ pub struct UiState {
     /// 读侧过滤非法值落 left；Chat.layout.panel_right 是运行期真源，本字段
     /// 只管跨重启还原。
     pub panel_side: String,
+    /// 契约 v7 底部停靠条高度（px）。None = 默认 280。
+    pub pf_bottom_h: Option<f32>,
+    /// 契约 v7 底部停靠条开合。None = 默认收起。
+    pub pf_bottom_open: Option<bool>,
 }
 
 impl Default for UiState {
@@ -208,6 +212,8 @@ impl Default for UiState {
             session_status_bar: None,
             ext_status_muted: Vec::new(),
             panel_side: "right".into(),
+            pf_bottom_h: None,
+            pf_bottom_open: None,
         }
     }
 }
@@ -306,6 +312,11 @@ pub fn ui_state() -> UiState {
                     .collect()
             })
             .unwrap_or_default(),
+        pf_bottom_h: v
+            .get("pf_bottom_h")
+            .and_then(|h| h.as_f64())
+            .map(|h| (h as f32).clamp(120., 800.)),
+        pf_bottom_open: v.get("pf_bottom_open").and_then(|b| b.as_bool()),
     }
 }
 

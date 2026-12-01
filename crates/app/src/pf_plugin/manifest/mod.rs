@@ -222,6 +222,8 @@ pub(crate) enum PluginDock {
     Panel,
     /// 内容区预览页签（单例、整页声明式树；认领会话线模式随会话槽交付）
     Tab,
+    /// 契约 v7：内容区右下角停靠条（VSCode 终端形态；多插件 = 条内 tab）
+    Bottom,
 }
 
 impl PluginManifest {
@@ -240,6 +242,12 @@ impl PluginManifest {
             .iter()
             .find(|p| p.dock == PluginDock::Tab)
             .map(|p| (self.pkg.as_str(), p.id.as_str()))
+    }
+
+    /// 声明为底部停靠条的面板（契约 v7 dock="bottom"）：取第一个
+    ///（条内 tab 按插件粒度，一个插件一条）。
+    pub(crate) fn bottom_panel(&self) -> Option<&PanelContrib> {
+        self.panels.iter().find(|p| p.dock == PluginDock::Bottom)
     }
 }
 

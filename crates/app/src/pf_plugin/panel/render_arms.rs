@@ -132,3 +132,64 @@ pub(super) fn render_switch(
     }
     row.child(sw).into_any_element()
 }
+
+/// terminal 臂（契约 v7）：指名渲染插件名下终端（owner = (插件, name)）。
+/// 终端本体/键盘/右键菜单全归宿主内置终端；名下无此终端 = 空态占位
+/// （terminal-open 回推 opened 后插件重渲即到位）。键盘派发按 id 现查
+///（渲染到事件之间终端可能被撤，tix 会漂移，id 稳定）。
+pub(super) fn render_terminal(
+    name: &str,
+    pkg: &str,
+    ix: usize,
+    weak: &gpui::WeakEntity<Chat>,
+    t: &'static Theme,
+    terminals: &[crate::terminal::TerminalTab],
+) -> gpui::AnyElement {
+    let t_ = *t;
+    let weak = weak.clone();
+    let weak_elem = weak.clone();
+    let empty = div()
+        .flex_1()
+        .min_h_0()
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(
+            div()
+                .text_size(crate::appearance::ui_size(12.))
+                .text_color(rgb(t_.text_faint))
+                .child(SharedString::from(format!("⌘ {name}"))),
+        );
+    let Some(tab) = terminals
+        .iter()
+        .find(|t| t.owner.as_ref().map_or(false, |(p, n)| p == pkg && n == name))
+    else {
+        return empty.into_any_element();
+    };
+    let term_id = tab.id;
+    let focus = tab.focus.clone();
+    div()
+        .flex_1()
+        .min_h_0()
+        .bg(rgb(0x141a17))
+        .child(
+            crate::terminal::TerminalElement::new(tab, weak_elem)
+                .blink_on(false)
+                .track_focus(&focus)
+                .flex_1()
+                .h_full()
+                .on_mouse_down(MouseButton::Left, move |_, window, _cx| {
+                    window.focus(&focus);
+                })
+                .on_key_down(move |ev, _window, cx| {
+                    let _ = weak.update(cx, |c, cx| {
+                        if let Some(tix) =
+                            c.ws.terminals.iter().position(|t| t.id == term_id)
+                        {
+                            c.terminal_key_at(tix, ev, cx);
+                        }
+                    });
+                }),
+        )
+        .into_any_element()
+}

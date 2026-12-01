@@ -225,6 +225,8 @@ impl Chat {
         }
         .to_string();
         st.dock_split = Some(self.layout.dock_split);
+        st.pf_bottom_h = Some(self.layout.pf_bottom_h);
+        st.pf_bottom_open = Some(self.layout.pf_bottom_open);
         st.list_mode = match self.psp.list_mode {
             crate::ListMode::Flat => "flat".to_string(),
             crate::ListMode::Grouped => "grouped".to_string(),

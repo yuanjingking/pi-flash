@@ -152,6 +152,9 @@ pub(crate) struct RenderCtx<'a> {
     pub split_hover: Option<usize>,
     /// 拖拽中的分隔线序号（同上：hover 与拖拽同款 4px accent）
     pub split_drag: Option<usize>,
+    /// 终端池快照引用（契约 v7 terminal 节点查名下终端用；调用方
+    /// plugin_panel_view 已持有 chat）
+    pub terminals: &'a [crate::terminal::TerminalTab],
 }
 
 // ---------------------------------------------------------------------------
@@ -175,14 +178,17 @@ pub(crate) fn plugin_tab_page(chat: &Chat, weak: &gpui::WeakEntity<Chat>) -> gpu
         // 插件已被卸载/停用：占位而非崩溃（页签残留由卸载链清理）
         return placeholder_center("plugin", t);
     };
-    plugin_panel_view(chat, ix, weak)
+    plugin_panel_view(chat, ix, weak, chat.layout.slp_w)
 }
 
-/// 插件面板主体（dock 的 `DockPanel::Plugin` 分支）。
+/// 插件面板主体（dock 的 `DockPanel::Plugin` 分支；`panel_w` 由调用方
+/// 给：左侧 dock 用 slp_w，契约 v7 底部停靠条用内容区宽度——同一
+/// 解释器，只是可用宽度口径不同）。
 pub(crate) fn plugin_panel_view(
     chat: &Chat,
     ix: usize,
     weak: &gpui::WeakEntity<Chat>,
+    panel_w: f32,
 ) -> gpui::AnyElement {
     let t = T();
     let Some(entry) = chat.plugins.plugins.get(ix) else {
@@ -244,11 +250,12 @@ pub(crate) fn plugin_panel_view(
     };
     let ctx = RenderCtx {
         plugin_id: &id,
-        panel_w: chat.layout.slp_w,
+        panel_w,
         ratios,
         scrolls,
         split_hover: *entry.split_hover.borrow(),
         split_drag: entry.split_drag.borrow().as_ref().map(|d| d.index),
+        terminals: &chat.ws.terminals,
     };
 
     // 外层是"平整卡片"：与 project panel 同款留白，滚动在分区内部

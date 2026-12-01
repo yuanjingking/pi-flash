@@ -40,6 +40,12 @@ impl Chat {
                         };
                         cx.notify();
                     }
+                    // 契约 v7 底部停靠条高度拖拽：向上拖变高（下缘固定）
+                    if let Some((start_y, start_h)) = c.layout.pf_bottom_drag {
+                        let dy = f32::from(ev.position.y) - start_y;
+                        c.layout.pf_bottom_h = (start_h - dy).clamp(120., 800.);
+                        cx.notify();
+                    }
                     // 020-1 子面板分隔线拖拽：按 dock 实测 bounds 把窗口 y
                     // 换算成占比，钳到两控制栏之间（上推/下拉到底 = 对面只剩
                     // 控制栏）；拖拽即退出两侧最小态
@@ -70,6 +76,9 @@ impl Chat {
                         }
                         if c.layout.split_drag {
                             c.layout.split_drag = false;
+                            changed = true;
+                        }
+                        if c.layout.pf_bottom_drag.take().is_some() {
                             changed = true;
                         }
                         if changed {
@@ -161,6 +170,12 @@ impl Chat {
                     window,
                     cx,
                 ))
+                // 契约 v7 底部停靠条：content-main 之后插入（VSCode 终端
+                // 形态的右下命令窗；收起/无插件 = 不插容器）
+                .when_some(
+                    self.pf_bottom_dock(&weak, window, cx),
+                    |d, dock| d.child(dock),
+                )
                 // §5.13 统一分隔线：常驻 1px / hover·拖拽 3px accent，线形由
                 // ui::divider 统一算（与 dock 上下分区同一条代码）；overlay
                 // 不占布局 = hover 零推挤。线贴面板同侧缘（面板居左 = 本列
@@ -203,7 +218,12 @@ impl Chat {
                     &weak,
                     window,
                     cx,
-                ));
+                ))
+                // 契约 v7 底部停靠条：两分支都插（panes_hidden 时内容区全幅）
+                .when_some(
+                    self.pf_bottom_dock(&weak, window, cx),
+                    |d, dock| d.child(dock),
+                );
             body = body.child(content_col);
         }
         body

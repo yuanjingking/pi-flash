@@ -151,13 +151,24 @@ fn handle(op: &str, cmd: &serde_json::Value, inst: &mut Option<PluginInstance>) 
                         .map(|d| d.join("data").to_string_lossy().into_owned())
                 })
                 .unwrap_or_default();
-            let ctx = serde_json::json!({
+            let mut ctx = serde_json::json!({
                 "plugin": {"id": id, "version": "", "dataDir": data_dir},
                 "pf": {"version": "plugin-test", "locale": "zh-CN"},
                 "session": null,
                 "cwd": "",
-            })
-            .to_string();
+            });
+            // 可选覆盖：{"op":"init","cwd":"..."} —— 终端类插件需要真实 cwd
+            //           {"op":"init","dataDir":"..."} —— 隔离 storage，防跨次运行残留
+            for k in ["cwd", "dataDir"] {
+                if let Some(v) = cmd[k].as_str() {
+                    if k == "dataDir" {
+                        ctx["plugin"]["dataDir"] = serde_json::Value::String(v.to_string());
+                    } else {
+                        ctx["cwd"] = serde_json::Value::String(v.to_string());
+                    }
+                }
+            }
+            let ctx = ctx.to_string();
             match i.load_ctx(&ctx) {
                 Ok(()) => Ok(serde_json::json!({"ok": true})),
                 // 拒载后实例即弃（真机同语义）：验签门只此一次
@@ -231,5 +242,11 @@ fn action_json(a: PluginAction) -> serde_json::Value {
             serde_json::json!({"kind": "new-draft", "prefix": prefix, "cwd": cwd})
         }
         PluginAction::OpenPopup(id) => serde_json::json!({"kind": "open-popup", "id": id}),
+        PluginAction::TerminalOpen { name, cwd } => {
+            serde_json::json!({"kind": "terminal-open", "name": name, "cwd": cwd})
+        }
+        PluginAction::TerminalClose { name } => {
+            serde_json::json!({"kind": "terminal-close", "name": name})
+        }
     }
 }

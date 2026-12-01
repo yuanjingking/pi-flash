@@ -12,12 +12,40 @@ const TERM_CAP: usize = 16;
 impl Chat {
     /// 终端上限检查（047-P2-3）：达 [`TERM_CAP`] → toast + true（调用方
     /// 不再创建）。两个 push 点口共用，杜绝只卡一处从另一处绕过。
-    fn term_cap_blocked(&mut self, cx: &mut Context<Self>) -> bool {
+    pub(crate) fn term_cap_blocked(&mut self, cx: &mut Context<Self>) -> bool {
         if self.ws.terminals.len() < TERM_CAP {
             return false;
         }
         self.set_status(crate::i18n::tr("mem.term_cap_reached").to_string(), cx);
         true
+    }
+
+    /// 终端移除共用核心（内容区 close_panel_tab 与插件名下终端同源）：
+    /// PTY Shutdown + 撤条 + 右键菜单回收 + active_terminal 平移/夹紧。
+    pub(crate) fn term_shutdown_remove(&mut self, tix: usize, cx: &mut Context<Self>) {
+        let id = self.ws.terminals[tix].id;
+        let _ = self.ws.terminals[tix]
+            .pty
+            .send(alacritty_terminal::event_loop::Msg::Shutdown);
+        self.ws.terminals.remove(tix);
+        // 该终端的右键菜单若开着，随 tab 一起收（挂载处也校验，双保险）
+        if self.dlg.term_menu.is_some_and(|(tid, _, _)| tid == id) {
+            self.dlg.term_menu = None;
+        }
+        // 终端可开多个（同项目不限量）：下标随移除平移/夹紧，
+        // 否则 active_terminal 会指错终端或越界
+        self.ws.active_terminal = match self.ws.active_terminal {
+            Some(a) if a == tix => {
+                if self.ws.terminals.is_empty() {
+                    None
+                } else {
+                    Some(tix.min(self.ws.terminals.len() - 1))
+                }
+            }
+            Some(a) if a > tix => Some(a - 1),
+            other => other,
+        };
+        cx.notify();
     }
 
     /// 打开一个终端；`cwd_override` 为 psp 项目菜单定向打开时
@@ -286,14 +314,22 @@ impl Chat {
     /// Windows 习惯键（Ctrl+Insert / Shift+Insert / Ctrl+Shift+C / Ctrl+Shift+A），
     /// then the keystroke → escape-sequence table. 目标恒为**当前显示**的终端。
     pub(crate) fn terminal_key(&mut self, ev: &KeyDownEvent, cx: &mut Context<Self>) {
-        use alacritty_terminal::event_loop::Msg;
         let Some(tix) = self.shown_terminal_index().or(self.ws.active_terminal) else {
             return;
         };
+        self.terminal_key_at(tix, ev, cx);
+    }
+
+    /// 键盘派发（显式目标版）：内容区终端走 [`Self::terminal_key`]，插件
+    /// 名下终端（契约 v7 terminal 节点）按 owner 下标直达。裸 `exit` 关闭：
+    /// 插件终端 → 撤条 + 回推 exit；常规终端走 close_tab_at。
+    pub(crate) fn terminal_key_at(&mut self, tix: usize, ev: &KeyDownEvent, cx: &mut Context<Self>) {
+        use alacritty_terminal::event_loop::Msg;
         let Some(tab) = self.ws.terminals.get(tix) else {
             return;
         };
         let tab_id = tab.id;
+        let owner = tab.owner.clone();
         let k = &ev.keystroke;
         let ctrl = k.modifiers.control;
         let shift = k.modifiers.shift;
@@ -353,16 +389,23 @@ impl Chat {
         if k.key == "enter" && !mode.contains(TermMode::ALT_SCREEN) {
             let bare_exit = is_bare_exit(&tab.term.lock());
             let tab_id = tab.id;
-            if bare_exit
-                && let Some(ix) = self
+            if bare_exit {
+                // 插件名下终端：撤条 + 回推 exit（插件摘自己的 tab）
+                if let Some((pkg, name)) = owner {
+                    self.plugin_term_exit(&pkg, &name, None, cx);
+                    cx.stop_propagation();
+                    return;
+                }
+                if let Some(ix) = self
                     .ws
                     .panel_tabs
                     .iter()
                     .position(|t| matches!(t, crate::PanelTab::Term(id) if *id == tab_id))
-            {
-                self.close_tab_at(ix, cx);
-                cx.stop_propagation();
-                return;
+                {
+                    self.close_tab_at(ix, cx);
+                    cx.stop_propagation();
+                    return;
+                }
             }
         }
         if let Some(bytes) = terminal::keystroke_to_pty(k, &mode) {
@@ -380,6 +423,8 @@ impl Chat {
         cx: &mut Context<Self>,
     ) {
         use alacritty_terminal::event_loop::Msg;
+        // 插件名下终端（契约 v7）：子进程退出 → 撤条 + 回推 exit
+        let mut owner_exit: Option<((String, String), Option<i32>)> = None;
         let Some(tab) = self.ws.terminals.iter_mut().find(|t| t.id == tab_id) else {
             return;
         };
@@ -416,15 +461,24 @@ impl Chat {
             }
             alacritty_terminal::event::Event::ChildExit(status) => {
                 tab.status = TermStatus::Exited(status.code());
+                if let Some(owner) = tab.owner.clone() {
+                    owner_exit = Some((owner, status.code()));
+                }
                 cx.notify();
             }
             alacritty_terminal::event::Event::Exit => {
                 if tab.status == TermStatus::Ready {
                     tab.status = TermStatus::Exited(None);
                 }
+                if let Some(owner) = tab.owner.clone() {
+                    owner_exit = Some((owner, None));
+                }
                 cx.notify();
             }
             _ => {}
+        }
+        if let Some(((pkg, name), code)) = owner_exit {
+            self.plugin_term_exit(&pkg, &name, code, cx);
         }
     }
 }
