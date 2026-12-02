@@ -5,7 +5,7 @@
 //! 不占左 dock，状态栏 tab 点击路由见 [`Chat::open_plugin_dock`]。终端本体
 //! 与键盘见 host_terminal.rs。
 
-use gpui::{div, px, rgb, prelude::*};
+use gpui::{div, prelude::*, px, rgb};
 
 use super::*;
 use crate::appearance::theme::theme as T;
@@ -29,9 +29,7 @@ impl Chat {
             return;
         }
         let pkg = self.plugins.plugins[ix].manifest.pkg.clone();
-        if self.layout.pf_bottom_open
-            && self.layout.pf_bottom_active.as_deref() == Some(&pkg)
-        {
+        if self.layout.pf_bottom_open && self.layout.pf_bottom_active.as_deref() == Some(&pkg) {
             // 点当前页 = 收起
             self.layout.pf_bottom_open = false;
         } else {
@@ -68,7 +66,12 @@ impl Chat {
                 .get(*btm.first()?)
                 .map(|e| e.manifest.pkg.clone())
         });
-        let mut header = div().flex().items_center().gap(px(2.)).pl(px(10.)).pr(px(4.));
+        let mut header = div()
+            .flex()
+            .items_center()
+            .gap(px(2.))
+            .pl(px(10.))
+            .pr(px(4.));
         for ix in btm {
             let entry = &self.plugins.plugins[ix];
             let pkg = entry.manifest.pkg.clone();
@@ -102,40 +105,36 @@ impl Chat {
                     }),
             );
         }
-        // 收起钮（chevron-down）
+        // 收起钮（chevron-down；与 resizer 平级，ml_auto 推到行尾）
         let weak_c = weak.clone();
-        header = header.child(
-            div()
-                .id("pf-bottom-collapse")
-                .ml_auto()
-                .p(px(4.))
-                .rounded(px(crate::ui::tokens::radius::CTRL))
-                .cursor_pointer()
-                .hover(|s| s.bg(rgb(t.bg_hover)))
-                .child(crate::ui::icon("chevron-down", 14., t.text_muted))
-                .on_mouse_down(gpui::MouseButton::Left, move |_, _, cx| {
-                    let _ = weak_c.update(cx, |c, cx| {
-                        c.layout.pf_bottom_open = false;
-                        c.persist_ui();
-                        cx.notify();
-                    });
-                }),
-        );
+        let collapse_btn = div()
+            .id("pf-bottom-collapse")
+            .ml_auto()
+            .p(px(4.))
+            .rounded(px(crate::ui::tokens::radius::CTRL))
+            .cursor_pointer()
+            .hover(|s| s.bg(rgb(t.bg_hover)))
+            .child(crate::ui::icon("chevron-down", 14., t.text_muted))
+            .on_mouse_down(gpui::MouseButton::Left, move |_, _, cx| {
+                let _ = weak_c.update(cx, |c, cx| {
+                    c.layout.pf_bottom_open = false;
+                    c.persist_ui();
+                    cx.notify();
+                });
+            });
 
         // 内容：激活插件的面板（同一解释器；panel_w = 内容区实际宽度）
         let weak2 = weak.clone();
-        let body: gpui::AnyElement = match active_pkg
-            .as_deref()
-            .and_then(|p| self.plugin_ix_by_pkg(p))
-        {
-            Some(ix) => crate::pf_plugin::plugin_panel_view(
-                self,
-                ix,
-                &weak,
-                f32::from(window.viewport_size().width - self.layout.slp_w.into()),
-            ),
-            None => div().flex_1().into_any_element(),
-        };
+        let body: gpui::AnyElement =
+            match active_pkg.as_deref().and_then(|p| self.plugin_ix_by_pkg(p)) {
+                Some(ix) => crate::pf_plugin::plugin_panel_view(
+                    self,
+                    ix,
+                    &weak,
+                    f32::from(window.viewport_size().width - self.layout.slp_w.into()),
+                ),
+                None => div().flex_1().into_any_element(),
+            };
 
         // 顶部拖拽把手：上下拖 → 调整高度（body_shell 根 mouse move/up 跟踪）
         Some(
@@ -173,13 +172,15 @@ impl Chat {
                                         let _ = ev;
                                     }
                                 }),
-                        ),
+                        )
+                        .child(collapse_btn),
                 )
                 .child(
                     div()
                         .flex_1()
                         .min_h_0()
                         .flex()
+                        .flex_col()
                         .overflow_hidden()
                         .child(body),
                 )

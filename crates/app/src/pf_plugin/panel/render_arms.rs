@@ -160,10 +160,11 @@ pub(super) fn render_terminal(
                 .text_color(rgb(t_.text_faint))
                 .child(SharedString::from(format!("⌘ {name}"))),
         );
-    let Some(tab) = terminals
-        .iter()
-        .find(|t| t.owner.as_ref().map_or(false, |(p, n)| p == pkg && n == name))
-    else {
+    let Some(tab) = terminals.iter().find(|t| {
+        t.owner
+            .as_ref()
+            .map_or(false, |(p, n)| p == pkg && n == name)
+    }) else {
         return empty.into_any_element();
     };
     let term_id = tab.id;
@@ -183,9 +184,7 @@ pub(super) fn render_terminal(
                 })
                 .on_key_down(move |ev, _window, cx| {
                     let _ = weak.update(cx, |c, cx| {
-                        if let Some(tix) =
-                            c.ws.terminals.iter().position(|t| t.id == term_id)
-                        {
+                        if let Some(tix) = c.ws.terminals.iter().position(|t| t.id == term_id) {
                             c.terminal_key_at(tix, ev, cx);
                         }
                     });

@@ -99,6 +99,7 @@ impl Chat {
             return false;
         };
         let (cell_w, line_h) = terminal::measure_cell(window);
+        self.ws.term_cell = (cell_w, line_h);
         let font_size = terminal::font_size();
         self.ws.term_seq += 1;
         let id = self.ws.term_seq;
@@ -141,6 +142,7 @@ impl Chat {
             return;
         };
         let (cell_w, line_h) = terminal::measure_cell(window);
+        self.ws.term_cell = (cell_w, line_h);
         let font_size = terminal::font_size();
         self.ws.term_seq += 1;
         let id = self.ws.term_seq;
@@ -323,7 +325,12 @@ impl Chat {
     /// 键盘派发（显式目标版）：内容区终端走 [`Self::terminal_key`]，插件
     /// 名下终端（契约 v7 terminal 节点）按 owner 下标直达。裸 `exit` 关闭：
     /// 插件终端 → 撤条 + 回推 exit；常规终端走 close_tab_at。
-    pub(crate) fn terminal_key_at(&mut self, tix: usize, ev: &KeyDownEvent, cx: &mut Context<Self>) {
+    pub(crate) fn terminal_key_at(
+        &mut self,
+        tix: usize,
+        ev: &KeyDownEvent,
+        cx: &mut Context<Self>,
+    ) {
         use alacritty_terminal::event_loop::Msg;
         let Some(tab) = self.ws.terminals.get(tix) else {
             return;

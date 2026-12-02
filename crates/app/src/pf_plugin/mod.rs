@@ -9,8 +9,8 @@
 //! 时序（02 §4）：清单启动读（spawn_plugin_scan，后台），ctx 首用时
 //! 建；插件异常 → toast + 会话级禁用，不影响宿主。
 
-mod broadcast;
 mod bottom_dock;
+mod broadcast;
 pub(crate) mod lifecycle;
 pub(crate) mod panel;
 pub(crate) mod svc;
@@ -26,8 +26,8 @@ use wasm_hooks::{host_proof_material, install_prepare, verify_wasm_plugins};
 
 pub(crate) mod entry;
 pub(crate) mod host_actions;
-mod host_terminal;
 pub(crate) mod host_tabs;
+mod host_terminal;
 pub(crate) mod manifest;
 
 pub(crate) use entry::*;

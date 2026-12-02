@@ -135,15 +135,20 @@ impl Chat {
             // ——用户点进万能搜索框后打字不能被 composer 逐帧抢回。
             // menu_refocus = 确认/切 tab/收起刚发生：放行本分支，末级回家
             // 分支把焦点还 composer
-        } else if !(self.layout.content_view == crate::ContentView::Term
-            && self
-                .shown_terminal_focus()
-                .is_some_and(|h| h.is_focused(window)))
-        {
-            // 终端持焦白名单只在终端视图内生效：切回 chat/文件后终端元素
-            // 已卸载，但 gpui 的 focus handle 不会随卸载自动 blur，残留持焦
-            // 会把每帧的焦点回收永久挡在 composer 之外（打字无处可去）
-            //
+        } else if {
+            let hit = (self.layout.content_view == crate::ContentView::Term
+                && self
+                    .shown_terminal_focus()
+                    .is_some_and(|h| h.is_focused(window)))
+                || self
+                    .ws
+                    .terminals
+                    .iter()
+                    .any(|t| t.owner.is_some() && t.focus.is_focused(window));
+            hit
+        } {
+            // 090-11：插件名下终端（底部 dock）持焦不回收，本轮到此为止
+        } else {
             // 文件树行内编辑（Zed project_panel `filename_editor`）：编辑
             // 存续期它就是焦点所有者——Zed 里这条由面板列表 `track_focus`
             // 承担（编辑行是面板的一部分，焦点不会跑到别处），pi-flash 的

@@ -269,7 +269,7 @@ impl Chat {
                 // 契约 v7 终端面板：建/关插件名下终端（结果经 on-event
                 // kind="terminal" 回推）
                 PluginAction::TerminalOpen { name, cwd } => {
-                    self.plugin_terminal_open(ix, &name, &cwd, window, cx);
+                    self.plugin_terminal_open(ix, &name, &cwd, cx);
                 }
                 PluginAction::TerminalClose { name } => self.plugin_terminal_close(ix, &name, cx),
             }

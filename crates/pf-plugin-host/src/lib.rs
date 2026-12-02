@@ -126,9 +126,14 @@ pub enum PluginAction {
     OpenPopup(String),
     /// 契约 v7 终端面板：宿主建插件名下终端（结果经 on-event kind="terminal"
     /// 回推 opened/failed）。
-    TerminalOpen { name: String, cwd: String },
+    TerminalOpen {
+        name: String,
+        cwd: String,
+    },
     /// 契约 v7 终端面板：静默关插件名下终端（无回推）。
-    TerminalClose { name: String },
+    TerminalClose {
+        name: String,
+    },
 }
 
 // ---------------------------------------------------------------------------

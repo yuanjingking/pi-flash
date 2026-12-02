@@ -95,16 +95,11 @@ impl Chat {
                 };
                 (inst.on_event("page-active", "", env), inst.pump_actions())
             };
-            // 无 window 面：Toast 照走，其余丢弃（broadcast 同口径；
-            // page-active 只作废 chrome/徽标缓存，不触发面板重渲）
-            for a in acts {
-                match a {
-                    PluginAction::Toast(m) => self.set_status(m, cx),
-                    other => {
-                        eprintln!("[pf-plugin] page-active 期间动作被忽略: {other:?}")
-                    }
-                }
-            }
+            // 无 window 面：动作经 plugin_term_actions（Toast/终端建关可处理，
+            // 其余丢弃；broadcast 同口径；page-active 只作废 chrome/徽标缓存，
+            // 不触发面板重渲）
+            let acts = acts;
+            self.plugin_term_actions(ix, acts, cx);
             res.map(|()| "1".to_string()).map_err(|e| e.to_string())
         } else {
             let entry = &self.plugins.plugins[ix];

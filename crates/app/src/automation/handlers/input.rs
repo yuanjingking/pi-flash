@@ -178,12 +178,14 @@ pub(super) fn dispatch(
                 "terminal" => {
                     // 优先给**当前显示**的终端（渲染面 = active_panel_tab），
                     // 没显示终端时退到 active_terminal 记录的那个
-                    chat.shown_terminal_focus()
+                    let handle = chat
+                        .shown_terminal_focus()
                         .or_else(|| {
                             let ix = chat.ws.active_terminal.unwrap_or(0);
                             chat.ws.terminals.get(ix).map(|t| t.focus.clone())
                         })
-                        .ok_or_else(|| not_found("没有打开的终端"))?
+                        .ok_or_else(|| not_found("没有打开的终端"))?;
+                    handle
                 }
                 // 文件编辑器：Ctrl+F 搜索替换条这类「焦点在编辑器才生效」的
                 // 键位/弹层断言入口（file.open 后焦点仍可能停在 composer）

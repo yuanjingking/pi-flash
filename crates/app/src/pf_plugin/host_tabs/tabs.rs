@@ -17,11 +17,7 @@ impl Chat {
             return;
         }
         // 契约 v7：dock="bottom" 的插件不占左 dock，改路由底部停靠条
-        if self.plugins.plugins[ix]
-            .manifest
-            .bottom_panel()
-            .is_some()
-        {
+        if self.plugins.plugins[ix].manifest.bottom_panel().is_some() {
             self.toggle_bottom_dock(ix, cx);
             return;
         }

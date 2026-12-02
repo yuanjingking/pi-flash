@@ -139,6 +139,10 @@ pub(crate) struct WsUi {
     pub(crate) terminals: Vec<TerminalTab>,
     pub(crate) active_terminal: Option<usize>,
     pub(crate) term_seq: usize,
+    /// 最近一次实测的终端字格尺寸（cell 宽，行高）——插件终端在无 window
+    /// 面（page-active/terminal 回推）建终端时的尺寸源；首帧 TextAreaSize
+    /// Request 会自校正，0 = 尚无实测（用估计值）
+    pub(crate) term_cell: (f32, f32),
     /// caret-blink heartbeat phase (1Hz, term_cursor task) + paint-time
     /// "a focused terminal is on screen" flag that gates the heartbeat
     pub(crate) term_cursor_on: bool,

@@ -58,6 +58,7 @@ impl Chat {
                 terminals: Vec::new(),
                 active_terminal: None,
                 term_seq: 0,
+                term_cell: (0., 0.),
                 term_cursor_on: true,
                 term_cursor_focused: false,
                 term_events: None,

@@ -22,7 +22,6 @@ impl Chat {
         ix: usize,
         name: &str,
         cwd: &str,
-        window: &mut gpui::Window,
         cx: &mut gpui::Context<Self>,
     ) {
         let pkg = match self.plugins.plugins.get(ix) {
@@ -60,21 +59,21 @@ impl Chat {
             self.plugin_term_notify(&pkg, name, &payload, cx);
             return;
         };
-        let (cell_w, line_h) = crate::terminal::measure_cell(window);
+        // 字格尺寸：优先用宿主实测缓存；无 window 面（page-active/恢复）
+        // 时退估计值，首帧 TextAreaSizeRequest 自校正
+        let (cell_w, line_h) = if self.ws.term_cell.0 > 0.0 {
+            self.ws.term_cell
+        } else {
+            let fs = crate::terminal::font_size();
+            (fs * 0.6, fs * 1.25)
+        };
         let font_size = crate::terminal::font_size();
         self.ws.term_seq += 1;
         let id = self.ws.term_seq;
         let focus = cx.focus_handle();
         let proxy = crate::terminal::Proxy { tab: id, tx };
         match crate::terminal::spawn_terminal(
-            id,
-            cwd_path,
-            cell_w,
-            line_h,
-            font_size,
-            focus,
-            proxy,
-            None,
+            id, cwd_path, cell_w, line_h, font_size, focus, proxy, None,
         ) {
             Ok(mut tab) => {
                 tab.owner = Some((pkg.clone(), name.to_string()));
@@ -123,8 +122,9 @@ impl Chat {
             self.ws.terminals.remove(tix);
             // active_terminal 平移/夹紧（term_shutdown_remove 同款，此处无 cx 不 notify）
             self.ws.active_terminal = match self.ws.active_terminal {
-                Some(a) if a == tix => (!self.ws.terminals.is_empty())
-                    .then(|| tix.min(self.ws.terminals.len() - 1)),
+                Some(a) if a == tix => {
+                    (!self.ws.terminals.is_empty()).then(|| tix.min(self.ws.terminals.len() - 1))
+                }
                 Some(a) if a > tix => Some(a - 1),
                 other => other,
             };
@@ -133,14 +133,22 @@ impl Chat {
 
     /// 插件名下终端在 terminals 的下标（owner = (pkg, name)）。
     fn plugin_term_ix(&self, pkg: &str, name: &str) -> Option<usize> {
-        self.ws.terminals
-            .iter()
-            .position(|t| t.owner.as_ref().map_or(false, |(p, n)| p == pkg && n == name))
+        self.ws.terminals.iter().position(|t| {
+            t.owner
+                .as_ref()
+                .map_or(false, |(p, n)| p == pkg && n == name)
+        })
     }
 
     /// PTY 子进程退出（on_term_event ChildExit/Exit）：撤条 + 回推 exit
     /// （插件据事件摘自己的 tab）。code = None 表示无退出码。
-    pub(crate) fn plugin_term_exit(&mut self, pkg: &str, name: &str, code: Option<i32>, cx: &mut gpui::Context<Self>) {
+    pub(crate) fn plugin_term_exit(
+        &mut self,
+        pkg: &str,
+        name: &str,
+        code: Option<i32>,
+        cx: &mut gpui::Context<Self>,
+    ) {
         if let Some(tix) = self.plugin_term_ix(pkg, name) {
             self.term_shutdown_remove(tix, cx);
         }
@@ -148,8 +156,30 @@ impl Chat {
         self.plugin_term_notify(pkg, name, &payload, cx);
     }
 
-    /// 回推 on-event kind="terminal"（wasm 面；无窗口面：Toast 照走，
-    /// 其余动作丢弃，处理完照重渲染规则回灌树）。
+    /// 无 window 面（page-active / terminal 回推）的动作消费：Toast 照走，
+    /// 终端建/关已去 window 化可直接处理，其余丢弃。
+    pub(crate) fn plugin_term_actions(
+        &mut self,
+        ix: usize,
+        actions: Vec<PluginAction>,
+        cx: &mut gpui::Context<Self>,
+    ) {
+        for a in actions {
+            match a {
+                PluginAction::Toast(m) => self.set_status(m, cx),
+                PluginAction::TerminalOpen { name, cwd } => {
+                    self.plugin_terminal_open(ix, &name, &cwd, cx)
+                }
+                PluginAction::TerminalClose { name } => self.plugin_terminal_close(ix, &name, cx),
+                other => {
+                    eprintln!("[pf-plugin] 无 window 面动作被忽略: {other:?}")
+                }
+            }
+        }
+    }
+
+    /// 回推 on-event kind="terminal"（wasm 面；无窗口面：动作经
+    /// [`Self::plugin_term_actions`] 消费，处理完照重渲染规则回灌树）。
     fn plugin_term_notify(
         &mut self,
         pkg: &str,
@@ -179,18 +209,14 @@ impl Chat {
             let Some(inst) = entry.wasm.as_mut() else {
                 return;
             };
-            (inst.on_event("terminal", name, payload), inst.pump_actions())
+            (
+                inst.on_event("terminal", name, payload),
+                inst.pump_actions(),
+            )
         };
         match res {
             Ok(()) => {
-                for a in actions {
-                    match a {
-                        PluginAction::Toast(m) => self.set_status(m, cx),
-                        other => {
-                            eprintln!("[pf-plugin] terminal 事件期间动作被忽略: {other:?}")
-                        }
-                    }
-                }
+                self.plugin_term_actions(ix, actions, cx);
                 self.plugin_wasm_render(ix, cx);
             }
             Err(e) => self.plugin_broken(ix, format!("{e}"), cx),
